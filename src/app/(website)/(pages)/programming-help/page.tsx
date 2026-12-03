@@ -1,5 +1,7 @@
+"use client";
 
 import Link from "next/link";
+import { useState } from "react";
 
 const languages = [
   {
@@ -52,15 +54,23 @@ const languages = [
   },
 ];
 
+const languagesPerPage = 3;
+
 export default function ProgrammingHelpPage() {
+  const [currentPage, setCurrentPage] = useState(1);
+
+  const totalPages = Math.ceil(languages.length / languagesPerPage);
+  const startIndex = (currentPage - 1) * languagesPerPage;
+  const visibleLanguages = languages.slice(
+    startIndex,
+    startIndex + languagesPerPage
+  );
+
   return (
     <main className="min-h-screen bg-white">
       <section className="bg-gradient-to-br from-indigo-950 via-slate-950 to-violet-950 px-5 py-16 text-white sm:py-20">
         <div className="mx-auto max-w-7xl">
-          <Link
-            href="/"
-            className="text-sm text-indigo-300 hover:text-white"
-          >
+          <Link href="/" className="text-sm text-indigo-300 hover:text-white">
             ← Back to Home
           </Link>
 
@@ -137,7 +147,7 @@ export default function ProgrammingHelpPage() {
         </div>
 
         <div className="mt-10 grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
-          {languages.map((language) => (
+          {visibleLanguages.map((language) => (
             <article
               key={language.number}
               className="group rounded-2xl border border-slate-200 p-6 transition hover:-translate-y-1 hover:border-indigo-300 hover:shadow-xl"
@@ -170,6 +180,53 @@ export default function ProgrammingHelpPage() {
             </article>
           ))}
         </div>
+
+        <nav
+          aria-label="Programming language pages"
+          className="mt-10 flex flex-wrap items-center justify-center gap-2"
+        >
+          <button
+            type="button"
+            onClick={() => setCurrentPage((page) => Math.max(1, page - 1))}
+            disabled={currentPage === 1}
+            className="rounded-xl border border-indigo-200 px-5 py-3 font-semibold text-indigo-700 disabled:cursor-not-allowed disabled:opacity-40"
+          >
+            ← Previous
+          </button>
+
+          {Array.from({ length: totalPages }, (_, index) => index + 1).map(
+            (page) => (
+              <button
+                key={page}
+                type="button"
+                onClick={() => setCurrentPage(page)}
+                aria-current={currentPage === page ? "page" : undefined}
+                className={`h-11 min-w-11 rounded-xl px-3 font-semibold ${
+                  currentPage === page
+                    ? "bg-indigo-600 text-white"
+                    : "border border-slate-200 bg-white text-slate-700 hover:bg-indigo-50"
+                }`}
+              >
+                {page}
+              </button>
+            )
+          )}
+
+          <button
+            type="button"
+            onClick={() =>
+              setCurrentPage((page) => Math.min(totalPages, page + 1))
+            }
+            disabled={currentPage === totalPages}
+            className="rounded-xl border border-indigo-200 px-5 py-3 font-semibold text-indigo-700 disabled:cursor-not-allowed disabled:opacity-40"
+          >
+            Next →
+          </button>
+        </nav>
+
+        <p className="mt-3 text-center text-sm text-slate-500">
+          Page {currentPage} of {totalPages}
+        </p>
       </section>
 
       <section className="mx-auto max-w-7xl px-5 pb-20">
@@ -179,8 +236,7 @@ export default function ProgrammingHelpPage() {
           </h2>
           <p className="mt-3 max-w-2xl leading-7 text-slate-300">
             Visit the AI Assistant page to explore coding questions and
-            understand programming concepts. Live AI answers will work after
-            the AI API is integrated.
+            understand programming concepts.
           </p>
           <Link
             href="/ai-chat"

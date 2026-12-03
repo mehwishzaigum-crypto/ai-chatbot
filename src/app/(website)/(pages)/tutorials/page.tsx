@@ -1,70 +1,83 @@
+"use client";
 
 import Link from "next/link";
+import { useState } from "react";
 
 const tutorials = [
   {
     number: "01",
     category: "Web Development",
-    title: "Web Development Fundamentals",
+    title: "Creating Multiple Components in Next.js",
     description:
-      "Understand how websites work and learn the roles of HTML, CSS, and JavaScript.",
-    duration: "6 learning modules",
+      "Learn reusable components and how to organize your Next.js project.",
+    duration: "5 lesson sections",
     level: "Beginner",
-    href: "/tutorials/web-development-fundamentals",
+    href: "/lessons/nextjs-components",
   },
   {
     number: "02",
     category: "Programming",
     title: "Programming Logic with Python",
     description:
-      "Practice variables, conditions, loops, functions, and basic problem solving.",
-    duration: "8 learning modules",
+      "Learn Python variables, conditions, loops, and functions with a beginner-friendly lesson.",
+    duration: "5 lesson sections",
     level: "Beginner",
-    href: null,
+    href: "/lessons/python-basics",
   },
   {
     number: "03",
     category: "Computer Science",
     title: "Data Structures Essentials",
     description:
-      "Explore arrays, stacks, queues, linked lists, and their common use cases.",
-    duration: "7 learning modules",
-    level: "Intermediate",
-    href: null,
+      "Learn how arrays, stacks, queues, and linked lists organize information.",
+    duration: "5 lesson sections",
+    level: "Beginner",
+    href: "/lessons/data-structures",
   },
   {
     number: "04",
     category: "Database",
     title: "SQL and Database Basics",
     description:
-      "Learn tables, queries, filtering, sorting, and relationships between data.",
-    duration: "5 learning modules",
+      "Learn tables, SQL queries, filtering, and sorting database information.",
+    duration: "5 lesson sections",
     level: "Beginner",
-    href: null,
+    href: "/lessons/sql-basics",
   },
   {
     number: "05",
     category: "Problem Solving",
     title: "Algorithms Made Simple",
     description:
-      "Discover searching, sorting, algorithm efficiency, and logical thinking.",
-    duration: "6 learning modules",
-    level: "Intermediate",
-    href: null,
+      "Learn searching, sorting, recursion, and how algorithms solve problems.",
+    duration: "5 lesson sections",
+    level: "Beginner",
+    href: "/lessons/algorithms-basics",
   },
   {
     number: "06",
     category: "Modern Development",
     title: "Getting Started with TypeScript",
     description:
-      "Learn type annotations, interfaces, and the basics of safer JavaScript.",
-    duration: "5 learning modules",
+      "Learn TypeScript types, functions, interfaces, and how types help catch mistakes.",
+    duration: "5 lesson sections",
     level: "Beginner",
-    href: null,
+    href: "/lessons/typescript-basics",
   },
 ];
 
+const lessonsPerPage = 3;
+
 export default function TutorialsPage() {
+  const [currentPage, setCurrentPage] = useState(1);
+
+  const totalPages = Math.ceil(tutorials.length / lessonsPerPage);
+  const startIndex = (currentPage - 1) * lessonsPerPage;
+  const visibleTutorials = tutorials.slice(
+    startIndex,
+    startIndex + lessonsPerPage
+  );
+
   return (
     <main className="min-h-screen bg-slate-50">
       <section className="bg-white px-5 py-16 sm:py-20">
@@ -84,9 +97,7 @@ export default function TutorialsPage() {
 
               <h1 className="mt-4 text-4xl font-bold leading-tight tracking-tight text-slate-900 sm:text-5xl">
                 Small lessons.
-                <span className="block text-indigo-600">
-                  Stronger skills.
-                </span>
+                <span className="block text-indigo-600">Stronger skills.</span>
               </h1>
 
               <p className="mt-5 max-w-xl text-base leading-7 text-slate-600 sm:text-lg">
@@ -130,12 +141,10 @@ export default function TutorialsPage() {
                     <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-white font-bold text-indigo-700 shadow-sm">
                       0{index + 1}
                     </span>
-
                     <div>
                       <h3 className="font-semibold text-slate-900">
                         {step.title}
                       </h3>
-
                       <p className="mt-1 text-sm leading-6 text-slate-600">
                         {step.detail}
                       </p>
@@ -165,7 +174,7 @@ export default function TutorialsPage() {
         </div>
 
         <div className="mt-10 grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
-          {tutorials.map((tutorial) => (
+          {visibleTutorials.map((tutorial) => (
             <article
               key={tutorial.number}
               className="flex flex-col rounded-2xl border border-slate-200 bg-white p-6 transition hover:-translate-y-1 hover:border-indigo-300 hover:shadow-xl"
@@ -192,27 +201,67 @@ export default function TutorialsPage() {
                 <span className="rounded-lg bg-slate-100 px-3 py-2 text-xs font-medium text-slate-600">
                   {tutorial.duration}
                 </span>
-
                 <span className="rounded-lg bg-slate-100 px-3 py-2 text-xs font-medium text-slate-600">
                   {tutorial.level}
                 </span>
               </div>
 
-              {tutorial.href ? (
-                <Link
-                  href={tutorial.href}
-                  className="mt-5 inline-flex items-center font-semibold text-indigo-600 hover:text-indigo-800"
-                >
-                  Start Learning →
-                </Link>
-              ) : (
-                <span className="mt-5 inline-flex items-center font-semibold text-slate-400">
-                  Course coming soon
-                </span>
-              )}
+              <Link
+                href={tutorial.href}
+                className="mt-5 inline-flex items-center font-semibold text-indigo-600 hover:text-indigo-800"
+              >
+                Start Learning →
+              </Link>
             </article>
           ))}
         </div>
+
+        <nav
+          aria-label="Tutorial pages"
+          className="mt-10 flex flex-wrap items-center justify-center gap-2"
+        >
+          <button
+            type="button"
+            onClick={() => setCurrentPage((page) => Math.max(1, page - 1))}
+            disabled={currentPage === 1}
+            className="rounded-xl border border-indigo-200 px-5 py-3 font-semibold text-indigo-700 disabled:cursor-not-allowed disabled:opacity-40"
+          >
+            ← Previous
+          </button>
+
+          {Array.from({ length: totalPages }, (_, index) => index + 1).map(
+            (page) => (
+              <button
+                key={page}
+                type="button"
+                onClick={() => setCurrentPage(page)}
+                aria-current={currentPage === page ? "page" : undefined}
+                className={`h-11 min-w-11 rounded-xl px-3 font-semibold ${
+                  currentPage === page
+                    ? "bg-indigo-600 text-white"
+                    : "border border-slate-200 bg-white text-slate-700 hover:bg-indigo-50"
+                }`}
+              >
+                {page}
+              </button>
+            )
+          )}
+
+          <button
+            type="button"
+            onClick={() =>
+              setCurrentPage((page) => Math.min(totalPages, page + 1))
+            }
+            disabled={currentPage === totalPages}
+            className="rounded-xl border border-indigo-200 px-5 py-3 font-semibold text-indigo-700 disabled:cursor-not-allowed disabled:opacity-40"
+          >
+            Next →
+          </button>
+        </nav>
+
+        <p className="mt-3 text-center text-sm text-slate-500">
+          Page {currentPage} of {totalPages}
+        </p>
       </section>
 
       <section className="mx-auto max-w-7xl px-5 pb-20">
@@ -223,7 +272,7 @@ export default function TutorialsPage() {
 
           <p className="mt-4 max-w-2xl leading-7 text-slate-300">
             Use Edu2Skill to explore concepts and prepare questions while you
-            study. Live AI responses will be connected in a later step.
+            study.
           </p>
 
           <Link

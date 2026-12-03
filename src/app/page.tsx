@@ -155,10 +155,11 @@ export default function HomePage() {
               </Link>
 
               <p className="mt-4 text-center text-xs text-slate-500">
-                AI responses will be enabled when the AI API is integrated.
+                AI answers are ready. Ask about programming or Computer Science
               </p>
             </div>
           </div>
+          AI answers are ready. Ask about programming or Computer Science
         </div>
       </section>
 

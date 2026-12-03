@@ -1,108 +1,183 @@
-
 "use client";
 
 import Link from "next/link";
 import { useState } from "react";
 
-const questions = [
-  {
-    topic: "JavaScript",
-    question: "Which keyword declares a block-scoped variable that can be reassigned?",
-    options: ["const", "let", "static", "define"],
-    answer: 1,
-    explanation:
-      "The let keyword declares a block-scoped variable whose value can be reassigned.",
-  },
-  {
-    topic: "Python",
-    question: "Which symbol is used for a single-line comment in Python?",
-    options: ["//", "<!--", "#", "/*"],
-    answer: 2,
-    explanation:
-      "Python uses the # symbol to begin a single-line comment.",
-  },
-  {
-    topic: "Data Structures",
-    question: "Which data structure follows the LIFO principle?",
-    options: ["Queue", "Stack", "Graph", "Linked list"],
-    answer: 1,
-    explanation:
-      "A stack follows Last In, First Out (LIFO): the last item added is the first one removed.",
-  },
-  {
-    topic: "Databases",
-    question: "Which SQL command retrieves records from a table?",
-    options: ["INSERT", "UPDATE", "SELECT", "DELETE"],
-    answer: 2,
-    explanation:
-      "SELECT is used to retrieve data from one or more database tables.",
-  },
-  {
-    topic: "Algorithms",
-    question: "What is the main purpose of a sorting algorithm?",
-    options: [
-      "To delete data",
-      "To arrange data in an order",
-      "To encrypt files",
-      "To create a database",
-    ],
-    answer: 1,
-    explanation:
-      "Sorting algorithms arrange data in a specified order, such as ascending or descending.",
-  },
-];
+type Question = {
+  subject: string;
+  difficulty: string;
+  question: string;
+  options: string[];
+  answer: number;
+  explanation: string;
+};
+
+type QuizResponse = {
+  success: boolean;
+  message?: string;
+  quiz?: Question[];
+};
 
 export default function PracticeQuestionsPage() {
+  const [subject, setSubject] = useState("JavaScript");
+  const [difficulty, setDifficulty] = useState("Easy");
+  const [questions, setQuestions] = useState<Question[]>([]);
+  const [selectedAnswers, setSelectedAnswers] = useState<(number | null)[]>(
+    []
+  );
+  const [checkedQuestions, setCheckedQuestions] = useState<boolean[]>([]);
   const [current, setCurrent] = useState(0);
-  const [selected, setSelected] = useState<number | null>(null);
-  const [checked, setChecked] = useState(false);
   const [score, setScore] = useState(0);
-  const [completed, setCompleted] = useState(false);
+  const [loading, setLoading] = useState(false);
+  const [notice, setNotice] = useState("");
 
   const question = questions[current];
 
+  async function generateQuestions(startNewPractice: boolean) {
+    setLoading(true);
+    setNotice("");
+
+    if (startNewPractice) {
+      setQuestions([]);
+      setSelectedAnswers([]);
+      setCheckedQuestions([]);
+      setCurrent(0);
+      setScore(0);
+    }
+
+    try {
+      const response = await fetch("/api/quiz", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify({ subject, difficulty }),
+      });
+
+      const data: QuizResponse = await response.json();
+
+      if (!response.ok || !data.success || !Array.isArray(data.quiz)) {
+        throw new Error(data.message || "AI questions could not be loaded.");
+      }
+
+      if (data.quiz.length === 0) {
+        throw new Error("The AI did not return any questions. Please try again.");
+      }
+
+      if (startNewPractice) {
+        setQuestions(data.quiz);
+        setSelectedAnswers(Array(data.quiz.length).fill(null));
+        setCheckedQuestions(Array(data.quiz.length).fill(false));
+        setCurrent(0);
+      } else {
+        setQuestions((previous) => [...previous, ...data.quiz!]);
+        setSelectedAnswers((previous) => [
+          ...previous,
+          ...Array(data.quiz!.length).fill(null),
+        ]);
+        setCheckedQuestions((previous) => [
+          ...previous,
+          ...Array(data.quiz!.length).fill(false),
+        ]);
+        setCurrent((previous) => previous + 1);
+      }
+
+      setNotice("");
+    } catch (error) {
+      setNotice(
+        error instanceof Error
+          ? error.message
+          : "Something went wrong. Please try again."
+      );
+    } finally {
+      setLoading(false);
+    }
+  }
+
+  function goToQuestion(index: number) {
+    if (index < 0 || index >= questions.length || loading) return;
+    setCurrent(index);
+  }
+
   function checkAnswer() {
-    if (selected === null || checked) return;
+    if (!question || selectedAnswers[current] === null || loading) return;
+    if (checkedQuestions[current]) return;
 
-    setChecked(true);
+    const isCorrect = selectedAnswers[current] === question.answer;
 
-    if (selected === question.answer) {
+    setCheckedQuestions((previous) => {
+      const updated = [...previous];
+      updated[current] = true;
+      return updated;
+    });
+
+    if (isCorrect) {
       setScore((previous) => previous + 1);
     }
   }
 
-  function nextQuestion() {
-    if (current === questions.length - 1) {
-      setCompleted(true);
+  async function nextQuestion() {
+    if (current < questions.length - 1) {
+      goToQuestion(current + 1);
       return;
     }
 
-    setCurrent((previous) => previous + 1);
-    setSelected(null);
-    setChecked(false);
+    await generateQuestions(false);
   }
 
-  function restartQuiz() {
-    setCurrent(0);
-    setSelected(null);
-    setChecked(false);
-    setScore(0);
-    setCompleted(false);
+  function getPageNumbers(): (number | string)[] {
+    const total = questions.length;
+
+    if (total <= 7) {
+      return Array.from({ length: total }, (_, index) => index);
+    }
+
+    const pages = new Set<number>([
+      0,
+      total - 1,
+      current,
+      current - 1,
+      current + 1,
+    ]);
+
+    if (current <= 3) {
+      pages.add(1);
+      pages.add(2);
+      pages.add(3);
+    }
+
+    if (current >= total - 4) {
+      pages.add(total - 2);
+      pages.add(total - 3);
+      pages.add(total - 4);
+    }
+
+    const sorted = [...pages]
+      .filter((page) => page >= 0 && page < total)
+      .sort((a, b) => a - b);
+
+    const result: (number | string)[] = [];
+
+    sorted.forEach((page, index) => {
+      if (index > 0 && page - sorted[index - 1] > 1) {
+        result.push(`dots-${page}`);
+      }
+      result.push(page);
+    });
+
+    return result;
   }
 
   return (
     <main className="min-h-screen bg-slate-50">
       <section className="bg-slate-950 px-5 py-14 text-white sm:py-16">
         <div className="mx-auto max-w-7xl">
-          <Link
-            href="/"
-            className="text-sm text-indigo-300 hover:text-white"
-          >
+          <Link href="/" className="text-sm text-indigo-300 hover:text-white">
             ← Back to Home
           </Link>
 
           <p className="mt-8 text-sm font-bold uppercase tracking-[0.2em] text-indigo-300">
-            Practice makes progress
+            AI practice
           </p>
 
           <h1 className="mt-4 text-4xl font-bold sm:text-5xl">
@@ -110,175 +185,246 @@ export default function PracticeQuestionsPage() {
           </h1>
 
           <p className="mt-5 max-w-2xl leading-7 text-slate-300">
-            Practice essential Computer Science and programming concepts,
-            check your answers, and learn from the explanations.
+            Generate AI practice questions, check your answers, and improve
+            your skills one question at a time.
           </p>
         </div>
       </section>
 
       <section className="mx-auto max-w-4xl px-5 py-12 sm:py-16">
-        <div className="mb-6 flex flex-wrap items-center justify-between gap-3">
-          <div>
-            <p className="text-sm font-semibold text-indigo-600">
-              PRACTICE SESSION
-            </p>
-            <h2 className="mt-1 text-2xl font-bold text-slate-900">
-              Knowledge check
-            </h2>
+        <div className="rounded-3xl border border-slate-200 bg-white p-6 shadow-sm sm:p-9">
+          <p className="text-sm font-bold uppercase tracking-[0.18em] text-indigo-600">
+            Practice settings
+          </p>
+
+          <h2 className="mt-3 text-2xl font-bold text-slate-900">
+            Choose a subject and difficulty
+          </h2>
+
+          <div className="mt-6 grid gap-5 sm:grid-cols-2">
+            <div>
+              <label
+                htmlFor="subject"
+                className="mb-2 block text-sm font-semibold text-slate-700"
+              >
+                Subject
+              </label>
+              <select
+                id="subject"
+                value={subject}
+                disabled={loading}
+                onChange={(event) => setSubject(event.target.value)}
+                className="w-full rounded-xl border border-slate-200 bg-white px-4 py-3 text-sm disabled:bg-slate-50"
+              >
+                <option>JavaScript</option>
+                <option>Python</option>
+                <option>Data Structures</option>
+                <option>Databases</option>
+                <option>Algorithms</option>
+              </select>
+            </div>
+
+            <div>
+              <label
+                htmlFor="difficulty"
+                className="mb-2 block text-sm font-semibold text-slate-700"
+              >
+                Difficulty
+              </label>
+              <select
+                id="difficulty"
+                value={difficulty}
+                disabled={loading}
+                onChange={(event) => setDifficulty(event.target.value)}
+                className="w-full rounded-xl border border-slate-200 bg-white px-4 py-3 text-sm disabled:bg-slate-50"
+              >
+                <option>Easy</option>
+                <option>Medium</option>
+                <option>Hard</option>
+              </select>
+            </div>
           </div>
 
-          <span className="rounded-full bg-white px-4 py-2 text-sm font-semibold text-slate-600 shadow-sm">
-            {completed
-              ? `${questions.length} of ${questions.length} completed`
-              : `Question ${current + 1} of ${questions.length}`}
-          </span>
+          <button
+            type="button"
+            onClick={() => void generateQuestions(true)}
+            disabled={loading}
+            className="mt-6 rounded-xl bg-indigo-600 px-6 py-3 font-semibold text-white hover:bg-indigo-700 disabled:cursor-wait disabled:opacity-60"
+          >
+            {loading
+              ? "Generating AI questions..."
+              : questions.length > 0
+                ? "Start a New Practice"
+                : "Start AI Practice →"}
+          </button>
+
+          {notice && (
+            <p
+              role="status"
+              className="mt-5 rounded-xl bg-amber-50 p-4 text-sm leading-6 text-amber-800"
+            >
+              {notice}
+            </p>
+          )}
         </div>
 
-        <div className="mb-6 h-2 overflow-hidden rounded-full bg-slate-200">
-          <div
-            className="h-full rounded-full bg-indigo-600 transition-all duration-300"
-            style={{
-              width: `${((completed ? questions.length : current + 1) / questions.length) * 100}%`,
-            }}
-          />
-        </div>
-
-        <div className="rounded-3xl border border-slate-200 bg-white p-6 shadow-sm sm:p-9">
-          {completed ? (
-            <div className="py-8 text-center">
-              <div className="mx-auto flex h-20 w-20 items-center justify-center rounded-3xl bg-indigo-50 text-3xl">
-                🎯
-              </div>
-
-              <h2 className="mt-6 text-3xl font-bold text-slate-900">
-                Practice complete!
+        {question && (
+          <div className="mt-8">
+            <div className="mb-5 flex flex-wrap items-center justify-between gap-3">
+              <h2 className="text-2xl font-bold text-slate-900">
+                AI Practice
               </h2>
-
-              <p className="mt-4 text-slate-600">
-                You answered {score} out of {questions.length} questions correctly.
-              </p>
-
-              <p className="mt-2 text-sm text-slate-500">
-                {score === questions.length
-                  ? "Excellent work! You answered every question correctly."
-                  : "Keep practicing to strengthen your understanding."}
-              </p>
-
-              <button
-                type="button"
-                onClick={restartQuiz}
-                className="mt-8 rounded-xl bg-indigo-600 px-6 py-3 font-semibold text-white hover:bg-indigo-700"
-              >
-                Try Again
-              </button>
+              <span className="rounded-full bg-indigo-100 px-4 py-2 text-sm font-semibold text-indigo-700">
+                Question {current + 1} · Score {score}
+              </span>
             </div>
-          ) : (
-            <>
+
+            <article className="rounded-3xl border border-slate-200 bg-white p-6 shadow-sm sm:p-9">
               <span className="inline-flex rounded-full bg-indigo-50 px-3 py-1.5 text-xs font-semibold text-indigo-700">
-                {question.topic}
+                {question.subject} · {question.difficulty}
               </span>
 
-              <h2 className="mt-6 text-xl font-bold leading-8 text-slate-900 sm:text-2xl">
+              <h3 className="mt-6 text-xl font-bold leading-8 text-slate-900 sm:text-2xl">
                 {question.question}
-              </h2>
+              </h3>
 
               <div className="mt-7 space-y-3">
                 {question.options.map((option, index) => {
-                  const isCorrect = index === question.answer;
-                  const isSelected = selected === index;
-
-                  let optionStyle =
+                  const isSelected = selectedAnswers[current] === index;
+                  const isCorrect = question.answer === index;
+                  let style =
                     "border-slate-200 hover:border-indigo-300 hover:bg-indigo-50";
 
-                  if (checked && isCorrect) {
-                    optionStyle = "border-emerald-400 bg-emerald-50";
-                  } else if (checked && isSelected && !isCorrect) {
-                    optionStyle = "border-rose-400 bg-rose-50";
+                  if (checkedQuestions[current] && isCorrect) {
+                    style = "border-emerald-400 bg-emerald-50";
+                  } else if (
+                    checkedQuestions[current] &&
+                    isSelected &&
+                    !isCorrect
+                  ) {
+                    style = "border-rose-400 bg-rose-50";
                   } else if (isSelected) {
-                    optionStyle = "border-indigo-500 bg-indigo-50";
+                    style = "border-indigo-500 bg-indigo-50";
                   }
 
                   return (
                     <button
-                      key={option}
+                      key={`${index}-${option}`}
                       type="button"
-                      disabled={checked}
-                      onClick={() => setSelected(index)}
-                      className={`flex w-full items-center gap-4 rounded-xl border p-4 text-left transition ${optionStyle}`}
+                      disabled={checkedQuestions[current] || loading}
+                      onClick={() =>
+                        setSelectedAnswers((previous) => {
+                          const updated = [...previous];
+                          updated[current] = index;
+                          return updated;
+                        })
+                      }
+                      className={`flex w-full items-center gap-4 rounded-xl border p-4 text-left transition ${style}`}
                     >
                       <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-white text-sm font-bold text-slate-600 shadow-sm">
                         {String.fromCharCode(65 + index)}
                       </span>
-
                       <span className="flex-1 text-sm font-medium text-slate-800">
                         {option}
                       </span>
-
-                      {checked && isCorrect && (
-                        <span className="text-sm font-bold text-emerald-700">
-                          Correct
-                        </span>
-                      )}
                     </button>
                   );
                 })}
               </div>
 
-              {checked && (
-                <div
-                  className={`mt-6 rounded-xl p-4 ${
-                    selected === question.answer
-                      ? "bg-emerald-50 text-emerald-800"
-                      : "bg-amber-50 text-amber-800"
-                  }`}
-                >
-                  <p className="font-bold">
-                    {selected === question.answer
+              {checkedQuestions[current] && (
+                <div className="mt-6 rounded-xl bg-slate-50 p-4">
+                  <p className="font-bold text-slate-900">
+                    {selectedAnswers[current] === question.answer
                       ? "Correct answer!"
-                      : "Not quite. Keep learning!"}
+                      : `Correct answer: ${question.options[question.answer]}`}
                   </p>
-                  <p className="mt-2 text-sm leading-6">
+                  <p className="mt-2 text-sm leading-6 text-slate-600">
                     {question.explanation}
                   </p>
                 </div>
               )}
 
-              <div className="mt-8 flex flex-wrap items-center justify-between gap-4 border-t border-slate-100 pt-6">
-                <p className="text-sm text-slate-500">
-                  Score: {score} / {questions.length}
-                </p>
+              <div className="mt-8 flex flex-wrap items-center justify-between gap-3 border-t border-slate-100 pt-6">
+                <button
+                  type="button"
+                  onClick={() => goToQuestion(current - 1)}
+                  disabled={current === 0 || loading}
+                  className="rounded-xl border border-indigo-200 px-5 py-3 font-semibold text-indigo-700 hover:bg-indigo-50 disabled:cursor-not-allowed disabled:opacity-40"
+                >
+                  ← Previous
+                </button>
 
-                {!checked ? (
+                {!checkedQuestions[current] ? (
                   <button
                     type="button"
-                    disabled={selected === null}
                     onClick={checkAnswer}
-                    className="rounded-xl bg-indigo-600 px-6 py-3 font-semibold text-white transition hover:bg-indigo-700 disabled:cursor-not-allowed disabled:opacity-40"
+                    disabled={selectedAnswers[current] === null || loading}
+                    className="rounded-xl bg-indigo-600 px-5 py-3 font-semibold text-white hover:bg-indigo-700 disabled:cursor-not-allowed disabled:opacity-40"
                   >
                     Check Answer
                   </button>
                 ) : (
-                  <button
-                    type="button"
-                    onClick={nextQuestion}
-                    className="rounded-xl bg-indigo-600 px-6 py-3 font-semibold text-white transition hover:bg-indigo-700"
-                  >
-                    {current === questions.length - 1
-                      ? "See Final Score"
-                      : "Next Question →"}
-                  </button>
+                  <span className="text-sm font-semibold text-slate-500">
+                    Answer checked
+                  </span>
                 )}
-              </div>
-            </>
-          )}
-        </div>
 
-        <div className="mt-6 rounded-2xl border border-indigo-100 bg-indigo-50 p-5">
+                <button
+                  type="button"
+                  onClick={() => void nextQuestion()}
+                  disabled={loading}
+                  className="rounded-xl bg-indigo-600 px-5 py-3 font-semibold text-white hover:bg-indigo-700 disabled:cursor-wait disabled:opacity-60"
+                >
+                  {loading
+                    ? "Loading..."
+                    : current === questions.length - 1
+                      ? "Generate 5 More →"
+                      : "Next →"}
+                </button>
+              </div>
+            </article>
+
+            <nav
+              aria-label="Practice question pages"
+              className="mt-5 flex flex-wrap justify-center gap-2"
+            >
+              {getPageNumbers().map((page) =>
+                typeof page === "string" ? (
+                  <span
+                    key={page}
+                    className="px-2 py-2 font-bold text-slate-500"
+                    aria-hidden="true"
+                  >
+                    …
+                  </span>
+                ) : (
+                  <button
+                    key={page}
+                    type="button"
+                    onClick={() => goToQuestion(page)}
+                    aria-label={`Question ${page + 1}`}
+                    aria-current={current === page ? "page" : undefined}
+                    className={`h-11 min-w-11 rounded-xl px-3 font-semibold ${
+                      current === page
+                        ? "bg-indigo-600 text-white"
+                        : "border border-slate-200 bg-white text-slate-700 hover:bg-indigo-50"
+                    }`}
+                  >
+                    {page + 1}
+                  </button>
+                )
+              )}
+            </nav>
+          </div>
+        )}
+
+        <div className="mt-8 rounded-2xl border border-indigo-100 bg-indigo-50 p-5">
           <h3 className="font-bold text-indigo-950">
             Want to study a topic first?
           </h3>
           <p className="mt-2 text-sm leading-6 text-indigo-900">
-            Review learning resources before attempting more practice.
+            Review lessons before attempting more practice.
           </p>
           <Link
             href="/tutorials"
